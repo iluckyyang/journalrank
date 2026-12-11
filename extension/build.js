@@ -110,13 +110,17 @@ const base = {
   ],
 };
 
-// Firefox：MV3 允许无 background；补上 gecko id 供临时/正式安装
+// Firefox：MV3 允许无 background；补上 gecko id 供临时/正式安装，
+// data_collection_permissions 是 AMO 新增强制项，本扩展不采集任何数据。
 const firefoxManifest = {
   ...base,
   browser_specific_settings: {
     gecko: {
       id: 'journalrank@iluckyyang.github.io',
-      strict_min_version: '115.0',
+      strict_min_version: '140.0',
+      data_collection_permissions: {
+        required: ['none'],
+      },
     },
   },
 };
