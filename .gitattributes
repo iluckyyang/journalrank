@@ -1,0 +1,9 @@
+# 统一按 LF 存储与检出。
+# 构建脚本写入的 JS / JSON / HTML 都是 LF；若 Windows 下 core.autocrlf=true
+# 把它们检出成 CRLF，重新构建后就会出现“仅行尾变化”的假修改。
+*.js                text eol=lf
+*.md                text eol=lf
+.gitignore          text eol=lf
+.gitattributes      text eol=lf
+extension/**/*.json text eol=lf
+extension/**/*.html text eol=lf
