@@ -6,3 +6,6 @@ cnki-Scholar-main/
 
 # 期刊分类目录原始文件，仅用于生成数据，不入库
 河南财经政法大学关于印发学术期刊分类目录（2026版）的通知.pdf
+
+# Trae 工具生成的临时分享包
+.trae-html-share-packages/
