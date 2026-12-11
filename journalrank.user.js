@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JournalRank
 // @namespace    https://github.com/iluckyyang/journalrank
-// @version      0.0.3
+// @version      0.0.4
 // @author       Yang
 // @license      AGPL-3.0-or-later
 // @description  在学术网站上显示期刊分区/影响因子/收录情况。本地后端版本，支持 JCR 分区、中科院分区、新锐分区、EI、CSCD、CSSCI、科技核心等。访问文献网页时，自动检测期刊名称/ISSN，调用本地后端查询并显示彩色徽章。
@@ -346,7 +346,7 @@
   // 1. Configuration
   // ===========================================================================
   const SCRIPT_NAME = 'JournalRank';
-  const SCRIPT_VERSION = '0.0.3';
+  const SCRIPT_VERSION = '0.0.4';
   const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
   const BATCH_SIZE = 50;                          // journals per /api/checkrank request
   const SCAN_DEBOUNCE_MS = 600;
@@ -1361,11 +1361,13 @@
 
     // --- Baidu Scholar (百度学术) — 搜索结果页 ---
     { host: 'xueshu.baidu.com', selectors: [
-      // 新版搜索结果页：期刊名在 .paper-info 的第3个 span（带《》书名号）
-      { css: '.paper-info span:nth-of-type(3)' },
-      // 旧版选择器（兼容）
-      { css: '.sc_default_title' },
-      { css: '.journal_title' },
+      // 期刊名链接：href 含 usercenter/data/journal（cmd=jump&wd=journaluri:...），
+      // textContent 为《期刊名》，cleanTitle 会去掉书名号。
+      // 真实 DOM 验证(2026-09)：期刊名恒在此 a 链接，不依赖 span 位次；
+      // 纯 span 带书名号不可用（论文标题也带书名号会误命中 → 错误分区）。
+      { css: '.paper-info a[href*="usercenter/data/journal"]' },
+      // 兜底：href 关键词 journaluri（同一批链接，seenElems 去重，防路径微调）
+      { css: '.paper-info a[href*="journaluri"]' },
     ]},
 
     // --- Web of Science — 搜索结果页 + 详情页 ---
