@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "JournalRank",
+  "version": "0.0.6",
+  "description": "在学术网站上显示期刊分区/影响因子/收录情况。基于本地内嵌数据库，支持 JCR 分区、中科院分区、新锐分区、河南财经政法大学校定分类、EI、CSCD、CSSCI、北大核心等。访问文献网页时，自动检测期刊名称/ISSN，查询本地数据库并显示彩色徽章。",
+  "permissions": [
+    "storage"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://cnki.net/*",
+        "*://*.cnki.net/*",
+        "*://*.wanfangdata.com.cn/*",
+        "*://*.cqvip.com/*",
+        "*://scholar.google.com/*",
+        "*://scholar.google.com.hk/*",
+        "*://scholar.google.com.tw/*",
+        "*://scholar.google.co.uk/*",
+        "*://scholar.google.com.au/*",
+        "*://scholar.google.ca/*",
+        "*://*.googleusercontent.com/*",
+        "*://xueshu.lanfanshu.cn/*",
+        "*://*.webofscience.com/*",
+        "*://*.clarivate.cn/*",
+        "*://*.webofscience.clarivate.cn/*",
+        "*://*.clarivate.com/*",
+        "*://*.fenqubiao.com/*",
+        "*://*.sciencedirect.com/*",
+        "*://*.springer.com/*",
+        "*://*.nature.com/*",
+        "*://xueshu.baidu.com/*",
+        "*://pubmed.ncbi.nlm.nih.gov/*",
+        "*://*.tandfonline.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "data/journals_flat.json.gz"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}
