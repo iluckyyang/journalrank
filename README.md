@@ -37,7 +37,7 @@ Tampermonkey 用户脚本 / 浏览器扩展 —— 在学术网站自动识别�
 ### 用户脚本（Tampermonkey）
 
 1. 安装 Tampermonkey 浏览器扩展
-2. 打开 [journalrank.user.js](https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/journalrank.user.js)，Tampermonkey 会提示安装，网络运行可以直接点击GitHub中的原文件
+2. 打开 [journalrank.user.js](https://cdn.jsdelivr.net/gh/iluckyyang/journalrank@main/journalrank.user.js)，Tampermonkey 会提示安装；若该地址无法访问，改用[备用地址](https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/journalrank.user.js)，也可直接点击 GitHub 仓库中的原文件
 3. 安装时脚本会从 jsDelivr CDN 拉取期刊数据（`journals_flat.json.gz`），无需本地后端
 4. 第一次使用Tampermonkey（篡改猴），需要更改插件选项，打开“允许用户脚本”
 

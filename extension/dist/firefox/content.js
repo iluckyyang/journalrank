@@ -139,7 +139,7 @@ try {
     displayOrder: ['hncj', 'imf', 'jcr', 'cas', 'xr', 'ei', 'cscd', 'cssci', 'xr_warning'],
     // Local JSON mode: set localJsonUrl to a flat JSON URL for instant lookups
     // Generate via: python scripts/export_flat_json.py --minify --gzip
-    localJsonUrl: 'https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz',      // e.g. 'https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz'
+    localJsonUrl: 'https://cdn.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz',      // e.g. 'https://cdn.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz'
     useLocal: true,        // 默认开启本地优先：加载成功则离线秒查，失败自动回退服务器模式
     // 在“数据库选择”菜单中被关闭的分区/收录库（存 key，不存全量列表，
     // 这样以后新增数据源默认可见，不会被旧设置漏掉）
@@ -195,6 +195,10 @@ try {
     }
     return null;
   }
+
+  // 数据源的备用镜像：@resource 与主 URL 都走 cdn.jsdelivr.net，
+  // 该域名无法访问时回退到 gcore.jsdelivr.net（内容相同）。
+  const DATA_URL_FALLBACK = 'https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz';
 
   const localDB = {
     _byTitle: null,       // norm(title) -> record
@@ -349,7 +353,7 @@ try {
 
     /**
      * Initialise the local DB.
-     * Load order: GM_setValue cache → @resource → remote URL.
+     * Load order: GM_setValue cache → @resource → 主 URL → gcore 镜像。
      * Successful raw text is cached for 7 days to skip network on subsequent loads.
      * Pass { skipCache: true } to force re-fetch (used by reload()).
      * Returns true when the DB is ready.
@@ -382,6 +386,11 @@ try {
           if (!raw && url) {
             raw = await this._loadFromUrl(url);
             if (raw) { this._writeCache(raw); sources.push('url'); }
+          }
+          // 4. 镜像回退：cdn.jsdelivr.net 不可达时改用 gcore.jsdelivr.net
+          if (!raw && url !== DATA_URL_FALLBACK) {
+            raw = await this._loadFromUrl(DATA_URL_FALLBACK);
+            if (raw) { this._writeCache(raw); sources.push('fallback:gcore'); }
           }
           if (!raw) {
             console.warn('[JournalRank] Local JSON: all sources failed (cache/@resource/url)');
@@ -2451,7 +2460,7 @@ try {
       const v = prompt(
         '请输入扁平JSON地址（支持 .json 或 .json.gz）：\n' +
         '生成方式: python scripts/export_flat_json.py --minify --gzip\n' +
-        '示例: https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz',
+        '示例: https://cdn.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz',
         cur
       );
       if (v === null) return;

@@ -6,7 +6,7 @@
 // @license      AGPL-3.0-or-later
 // @description  在学术网站上显示期刊分区/影响因子/收录情况。基于本地内嵌数据库，支持 JCR 分区、中科院分区、新锐分区、河南财经政法大学校定分类、EI、CSCD、CSSCI、北大核心等。访问文献网页时，自动检测期刊名称/ISSN，查询本地数据库并显示彩色徽章。
 // @icon         data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="4" fill="%233498db"/><text x="12" y="17" font-size="14" font-weight="bold" fill="white" text-anchor="middle" font-family="sans-serif">OS</text></svg>
-// @resource    journals_flat https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz
+// @resource    journals_flat https://cdn.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz
 // @match        *://cnki.net/*
 // @match        *://*.cnki.net/*
 // @match        *://*.wanfangdata.com.cn/*
@@ -365,7 +365,7 @@
     displayOrder: ['hncj', 'imf', 'jcr', 'cas', 'xr', 'ei', 'cscd', 'cssci', 'xr_warning'],
     // Local JSON mode: set localJsonUrl to a flat JSON URL for instant lookups
     // Generate via: python scripts/export_flat_json.py --minify --gzip
-    localJsonUrl: 'https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz',      // e.g. 'https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz'
+    localJsonUrl: 'https://cdn.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz',      // e.g. 'https://cdn.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz'
     useLocal: true,        // 默认开启本地优先：加载成功则离线秒查，失败自动回退服务器模式
     // 在“数据库选择”菜单中被关闭的分区/收录库（存 key，不存全量列表，
     // 这样以后新增数据源默认可见，不会被旧设置漏掉）
@@ -421,6 +421,10 @@
     }
     return null;
   }
+
+  // 数据源的备用镜像：@resource 与主 URL 都走 cdn.jsdelivr.net，
+  // 该域名无法访问时回退到 gcore.jsdelivr.net（内容相同）。
+  const DATA_URL_FALLBACK = 'https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz';
 
   const localDB = {
     _byTitle: null,       // norm(title) -> record
@@ -575,7 +579,7 @@
 
     /**
      * Initialise the local DB.
-     * Load order: GM_setValue cache → @resource → remote URL.
+     * Load order: GM_setValue cache → @resource → 主 URL → gcore 镜像。
      * Successful raw text is cached for 7 days to skip network on subsequent loads.
      * Pass { skipCache: true } to force re-fetch (used by reload()).
      * Returns true when the DB is ready.
@@ -608,6 +612,11 @@
           if (!raw && url) {
             raw = await this._loadFromUrl(url);
             if (raw) { this._writeCache(raw); sources.push('url'); }
+          }
+          // 4. 镜像回退：cdn.jsdelivr.net 不可达时改用 gcore.jsdelivr.net
+          if (!raw && url !== DATA_URL_FALLBACK) {
+            raw = await this._loadFromUrl(DATA_URL_FALLBACK);
+            if (raw) { this._writeCache(raw); sources.push('fallback:gcore'); }
           }
           if (!raw) {
             console.warn('[JournalRank] Local JSON: all sources failed (cache/@resource/url)');
@@ -2677,7 +2686,7 @@
       const v = prompt(
         '请输入扁平JSON地址（支持 .json 或 .json.gz）：\n' +
         '生成方式: python scripts/export_flat_json.py --minify --gzip\n' +
-        '示例: https://gcore.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz',
+        '示例: https://cdn.jsdelivr.net/gh/iluckyyang/journalrank@main/data/journals_flat.json.gz',
         cur
       );
       if (v === null) return;
