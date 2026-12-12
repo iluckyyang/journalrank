@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         JournalRank
 // @namespace    https://github.com/iluckyyang/journalrank
-// @version      0.0.6
+// @version      0.1.0
 // @author       Yang
 // @license      AGPL-3.0-or-later
 // @description  在学术网站上显示期刊分区/影响因子/收录情况。基于本地内嵌数据库，支持 JCR 分区、中科院分区、新锐分区、河南财经政法大学校定分类、EI、CSCD、CSSCI、北大核心等。访问文献网页时，自动检测期刊名称/ISSN，查询本地数据库并显示彩色徽章。
@@ -346,7 +346,7 @@
   // 1. Configuration
   // ===========================================================================
   const SCRIPT_NAME = 'JournalRank';
-  const SCRIPT_VERSION = '0.0.6';
+  const SCRIPT_VERSION = '0.1.0';
   const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
   const BATCH_SIZE = 50;                          // journals per /api/checkrank request
   const SCAN_DEBOUNCE_MS = 600;
@@ -742,48 +742,56 @@
   //    Quartile colors are the most important signal.
   // ===========================================================================
   const COLORS = {
-    q1:      { bg: '#e74c3c', fg: '#fff', label: 'Q1 / 1区' },   // red — top tier
-    q2:      { bg: '#f39c12', fg: '#fff', label: 'Q2 / 2区' },   // orange
-    q3:      { bg: '#3498db', fg: '#fff', label: 'Q3 / 3区' },   // blue
-    q4:      { bg: '#27ae60', fg: '#fff', label: 'Q4 / 4区' },   // green
-    numeric: { bg: '#2c3e50', fg: '#fff', label: '指标数值' },   // dark — IF, CiteScore, etc.
-    index:   { bg: '#8e44ad', fg: '#fff', label: '收录' },       // purple — fallback for unknown index sources
-    warn:    { bg: '#c0392b', fg: '#fff', label: '预警' },       // dark red — on hold / warning
-    neutral: { bg: '#7f8c8d', fg: '#fff', label: '其他' },       // gray — default
+    q1:      { bg: '#DC2626', fg: '#fff', label: 'Q1 / 1区' },   // red — top tier
+    q2:      { bg: '#C2410C', fg: '#fff', label: 'Q2 / 2区' },   // orange
+    q3:      { bg: '#1D4ED8', fg: '#fff', label: 'Q3 / 3区' },   // blue
+    q4:      { bg: '#047857', fg: '#fff', label: 'Q4 / 4区' },   // green
+    numeric: { bg: '#334155', fg: '#fff', label: '指标数值' },   // slate — IF, CiteScore, etc.
+    index:   { bg: '#7C3AED', fg: '#fff', label: '收录' },       // violet — fallback for unknown index sources
+    warn:    { bg: '#991B1B', fg: '#fff', label: '预警' },       // deep red — on hold / warning
+    neutral: { bg: '#64748B', fg: '#fff', label: '其他' },       // slate — default
   };
 
   // Per-index-source colors — each收录 source gets a distinct hue so users
   // can tell CSCD / CSSCI / 北大核心 / EI / DOAJ / CCF ... apart at a glance.
   // Grouped by domain: international (purple), Chinese science (teal),
   // Chinese humanities (blue), excellence/CS (red-orange).
+  // 统一取 600–800 明度档，保证白字对比度一致、并排时不显脏。
   const INDEX_COLORS = {
-    ei:      { bg: '#6c3483', fg: '#fff' },  // EI — 国际工程
-    doaj:    { bg: '#9b59b6', fg: '#fff' },  // DOAJ — 国际开放获取
-    cscd:    { bg: '#117a65', fg: '#fff' },  // CSCD — 中文科学引文
-    kjhx:    { bg: '#16a085', fg: '#fff' },  // 科技核心
-    istic:   { bg: '#0e6655', fg: '#fff' },  // ISTIC — 中国科技核心
-    cssci:   { bg: '#2471a3', fg: '#fff' },  // CSSCI — 人文社科
-    pku:     { bg: '#34495e', fg: '#fff' },  // 北大核心
-    ccf:     { bg: '#c0392b', fg: '#fff' },  // CCF — 计算机
-    nsfc:    { bg: '#d35400', fg: '#fff' },  // NSFC — 自然科学基金
-    rccse:   { bg: '#7d3c98', fg: '#fff' },  // RCCSE — 武大中国学术
-    scd:     { bg: '#2874a6', fg: '#fff' },  // SCD — 科学引文数据库
-    cacj:    { bg: '#138d75', fg: '#fff' },  // CACJ — 武大核心
-    clsci:   { bg: '#2e86c1', fg: '#fff' },  // CLSCI — 中国人文科学
-    nij:     { bg: '#922b21', fg: '#fff' },  // NJU — 南京大学核心
-    zyqk:    { bg: '#b7950b', fg: '#fff' },  // 中文核心
+    ei:      { bg: '#6D28D9', fg: '#fff' },  // EI — 国际工程
+    doaj:    { bg: '#9333EA', fg: '#fff' },  // DOAJ — 国际开放获取
+    cscd:    { bg: '#0F766E', fg: '#fff' },  // CSCD — 中文科学引文
+    kjhx:    { bg: '#0891B2', fg: '#fff' },  // 科技核心
+    istic:   { bg: '#115E59', fg: '#fff' },  // ISTIC — 中国科技核心
+    cssci:   { bg: '#1E40AF', fg: '#fff' },  // CSSCI — 人文社科
+    pku:     { bg: '#475569', fg: '#fff' },  // 北大核心
+    ccf:     { bg: '#BE123C', fg: '#fff' },  // CCF — 计算机
+    nsfc:    { bg: '#92400E', fg: '#fff' },  // NSFC — 自然科学基金
+    rccse:   { bg: '#A21CAF', fg: '#fff' },  // RCCSE — 武大中国学术
+    scd:     { bg: '#0369A1', fg: '#fff' },  // SCD — 科学引文数据库
+    cacj:    { bg: '#065F46', fg: '#fff' },  // CACJ — 武大核心
+    clsci:   { bg: '#0284C7', fg: '#fff' },  // CLSCI — 中国人文科学
+    nij:     { bg: '#9F1239', fg: '#fff' },  // NJU — 南京大学核心
+    zyqk:    { bg: '#A16207', fg: '#fff' },  // 中文核心
   };
 
   // Map a (source, value) pair to a color bucket
   function colorFor(source, value, isTop) {
     const v = String(value || '').trim();
+    // 河南财经政法大学校定分类单独处理：A/B 沿用高档红/橙，特殊奖励用深红，
+    // C 类（未列入名单的普通期刊）用中性灰——否则页面上每篇文献都顶着一个
+    // 醒目的蓝色 "C"，既喧宾夺主又容易和中科院 3 区混淆。
+    if (source === 'hncj') {
+      if (v === '特殊奖励') return COLORS.warn;
+      if (v === 'A') return COLORS.q1;
+      if (v === 'B') return COLORS.q2;
+      if (v === 'C') return COLORS.neutral;
+    }
     // Quartile detection — works for Q1-Q4, 1区-4区, A-D
     if (/^(Q1|1区|A)$/i.test(v)) return COLORS.q1;
     if (/^(Q2|2区|B)$/i.test(v)) return COLORS.q2;
     if (/^(Q3|3区|C)$/i.test(v)) return COLORS.q3;
     if (/^(Q4|4区|D)$/i.test(v)) return COLORS.q4;
-    // 河南财经政法大学校定分类：特殊奖励 视同最高档（与 A 同色，徽章文字可区分）
-    if (source === 'hncj' && v === '特殊奖励') return COLORS.q1;
     // Warning / On Hold
     if (source === 'xr_warning' || source === 'onhold' || source === 'istic_warning') return COLORS.warn;
     if (/^(under review|on hold|预警)$/i.test(v)) return COLORS.warn;
