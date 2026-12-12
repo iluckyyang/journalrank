@@ -987,14 +987,14 @@ try {
       { css: 'p.c-bibliographic-information__citation' },
     ]},
 
-    // --- Wiley — 搜索结果页 + 期刊详情页 ---
+    // --- Wiley（onlinelibrary.wiley.com 及 AGU 等子站）---
+    //     搜索卡片：meta__serial 期刊链接；
+    //     文章页：citation 区的 journal-banner-text；
+    //     期刊主页：journal-info-container 内的刊名链接（封面图加载失败时才显示 #journal-banner-text）。
     { host: 'wiley.com', selectors: [
-      // 搜索结果页：期刊名链接
       { css: 'a.meta__serial.publication_meta_serial' },
-      { css: 'a.publication_meta_serial' },
-      // 期刊详情页
-      { css: '.journal-info-content > h1.container-title' },
-      { css: 'h1.citation-header__publication-title' },
+      { css: '.journal-banner-text' },
+      { css: '.journal-info-container a[href^="/journal/"]' },
     ]},
 
     // --- IEEE Xplore ---

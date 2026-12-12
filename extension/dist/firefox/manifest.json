@@ -41,6 +41,7 @@
         "*://*.fenqubiao.com/*",
         "*://*.sciencedirect.com/*",
         "*://*.springer.com/*",
+        "*://*.wiley.com/*",
         "*://*.nature.com/*",
         "*://xueshu.baidu.com/*",
         "*://pubmed.ncbi.nlm.nih.gov/*",

@@ -25,6 +25,7 @@ Tampermonkey 用户脚本 / 浏览器扩展 —— 在学术网站自动识别�
 | Web of Science / Clarivate | `webofscience.com`、`clarivate.cn`、`webofscience.clarivate.cn`、`clarivate.com`                          |
 | ScienceDirect              | `sciencedirect.com`                                                                                       |
 | Springer                   | `springer.com`                                                                                            |
+| Wiley Online Library       | `wiley.com`（含 `agupubs.onlinelibrary.wiley.com` 等子站）                                                |
 | Nature                     | `nature.com`                                                                                              |
 | PubMed                     | `pubmed.ncbi.nlm.nih.gov`                                                                                 |
 | Taylor & Francis           | `tandfonline.com`                                                                                         |
