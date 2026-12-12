@@ -658,11 +658,14 @@
       //    原实现 key.includes(nt) 方向反了，导致 "The Lancet" 匹配不到 "LANCET"；
       //    且无排序，短查询可能误配到子刊。现改为 nt.startsWith(key)||nt.includes(key)，
       //    并选取长度最长的候选（最接近完整期刊名）。
+      //    此外要求候选键至少占查询串一半长度：否则页面标题这类长文本
+      //    （如 Springer 首页 "Springer Nature Link"）会因子串 "nature" 误配到 NATURE。
       if (nt && nt.length >= 4) {
         let best = null;
         let bestLen = -1;
         for (const [key, rec] of this._byTitle) {
           if (key.length >= 4 && key.length <= nt.length &&
+              key.length / nt.length >= 0.5 &&
               (nt.startsWith(key) || nt.includes(key))) {
             if (key.length > bestLen) { best = rec; bestLen = key.length; }
           }
@@ -855,6 +858,20 @@
     const m = String(s).match(/(\d{4})[-\s]?(\d{3}[\dXx])/i);
     if (!m) return '';
     return (m[1] + m[2]).toUpperCase().replace(/X$/, 'X');
+  }
+
+  /**
+   * ISSN 校验位验证：前 7 位加权 8..2，和 mod 11，10 记 X、11 记 0。
+   * 用来过滤形如 "2015-2017" 的年份区间——它符合 ISSN 外形但校验位不符。
+   */
+  function isValidISSN(issn) {
+    const s = String(issn || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+    if (s.length !== 8 || !/^\d{7}[\dX]$/.test(s)) return false;
+    let sum = 0;
+    for (let i = 0; i < 7; i++) sum += (8 - i) * Number(s[i]);
+    const check = 11 - (sum % 11);
+    const expected = check === 11 ? '0' : check === 10 ? 'X' : String(check);
+    return s[7] === expected;
   }
 
   /** Normalize a journal title for deduplication: lowercase, strip non-alphanumerics. */
@@ -1730,7 +1747,8 @@
           const m = node.nodeValue.match(RE_ISSN_LOOSE);
           if (!m) continue;
           const issn = cleanISSN(m[0]);
-          if (!issn || seenIssns.has(issn)) continue;
+          // 校验位不符的“伪 ISSN”（如年份区间 2015-2017）直接跳过
+          if (!issn || seenIssns.has(issn) || !isValidISSN(issn)) continue;
           seenIssns.add(issn);
 
           // Look for a nearby link or heading that might be the journal title
