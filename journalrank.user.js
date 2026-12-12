@@ -1171,11 +1171,13 @@
       { css: 'meta[name="citation_issn"]', attr: 'content' },
     ]},
 
-    // --- Springer ---
+    // --- Springer（link.springer.com）---
+    //     搜索卡片：作者行末尾的期刊链接 "in <a data-test=parent href=/journal/…>"；
+    //     文章页：masthead 上的期刊链接；期刊主页：masthead 标题。
     { host: 'springer.com', selectors: [
-      { css: 'h1.publication-view__title' },
-      { css: '.journal__info .journal__info-top > h1' },
-      { css: 'h1.publication-title' },
+      { css: 'a[data-test="parent"][href^="/journal/"]' },
+      { css: 'a.app-article-masthead__journal-link' },
+      { css: 'h1.app-journal-masthead__title' },
     ]},
 
     // --- Nature ---
