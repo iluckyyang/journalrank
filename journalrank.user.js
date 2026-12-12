@@ -649,9 +649,12 @@
         }
       }
 
-      // 2. Try normalized title
+      // 2. 精确匹配。标题被 GS 截断时不可信——"Environmental research …" 可能
+      //    本意是 "Environmental Research Letters"，但去掉省略号后恰好等于
+      //    另一本刊 "ENVIRONMENTAL RESEARCH" 的完整名，会张冠李戴。
       const nt = this._norm(title);
-      if (nt && this._byTitle.has(nt)) {
+      const truncated = /…|\.\.\./.test(String(title || ''));
+      if (!truncated && nt && this._byTitle.has(nt)) {
         return this._toResult(this._byTitle.get(nt));
       }
 
@@ -659,19 +662,43 @@
       //    原实现 key.includes(nt) 方向反了，导致 "The Lancet" 匹配不到 "LANCET"；
       //    且无排序，短查询可能误配到子刊。现改为 nt.startsWith(key)||nt.includes(key)，
       //    并选取长度最长的候选（最接近完整期刊名）。
-      //    此外要求候选键至少占查询串一半长度：否则页面标题这类长文本
-      //    （如 Springer 首页 "Springer Nature Link"）会因子串 "nature" 误配到 NATURE。
-      if (nt && nt.length >= 4) {
+      //    阈值分两种：前缀命中要求 0.8（防止 "Global Environmental Change"
+      //    被前缀 "Global Environment" 抢走），中间包含要求 0.5（"The Lancet" → LANCET）。
+      if (!truncated && nt && nt.length >= 4) {
         let best = null;
         let bestLen = -1;
         for (const [key, rec] of this._byTitle) {
-          if (key.length >= 4 && key.length <= nt.length &&
-              key.length / nt.length >= 0.5 &&
-              (nt.startsWith(key) || nt.includes(key))) {
-            if (key.length > bestLen) { best = rec; bestLen = key.length; }
-          }
+          if (key.length < 4 || key.length > nt.length) continue;
+          const isPrefix = nt.startsWith(key);
+          const ratio = key.length / nt.length;
+          if (!isPrefix && ratio < 0.5) continue;
+          if (isPrefix && ratio < 0.8) continue;
+          if (!isPrefix && !nt.includes(key)) continue;
+          if (key.length > bestLen) { best = rec; bestLen = key.length; }
         }
         if (best) return this._toResult(best);
+      }
+
+      // 4. 截断补全：Google Scholar 会把过长的出处截成
+      //      "Journal of environmental …"（缺后半）或 "… Water Journal"（缺前半）。
+      //    截断后信息不全，绝不能走子串模糊匹配（environmental 会误配到 ENVIRONMENT），
+      //    只在候选唯一时用前缀/后缀补全；多个候选说明无法确定，宁可不显示徽章。
+      if (truncated && nt && nt.length >= 8) {
+        for (const mode of ['prefix', 'suffix']) {
+          let only = null;
+          let count = 0;
+          for (const [key, rec] of this._byTitle) {
+            const match = mode === 'prefix'
+              ? key.length > nt.length && key.startsWith(nt)
+              : key.length > nt.length && key.endsWith(nt);
+            if (match) {
+              count++;
+              if (count > 1) break;
+              only = rec;
+            }
+          }
+          if (count === 1 && only) return this._toResult(only);
+        }
       }
 
       return null;
@@ -933,7 +960,10 @@
         if (/^\d{4}$/.test(candidate)) continue;
         if (candidate.length < 3 || candidate.length > 80) continue;
         // This looks like a journal name
-        return cleanTitle(candidate.replace(/,\s*\d{4}.*$/, '').replace(/,\s*\d{4}$/, ''));
+        return cleanTitle(candidate
+          .replace(/,\s*(?:vol\.|no\.|pp?\.)\s[\s\S]*$/i, '')
+          .replace(/,\s*\d{4}\b[\s\S]*$/, '')
+          .trim());
       }
       return '';
     }
@@ -942,9 +972,18 @@
     // parts: [authors, journal+year, publisher (optional)]
     if (parts.length >= 2) {
       const journalPart = parts[1].trim();
-      // Remove trailing year: "Journal Name, 2015" -> "Journal Name"
-      const cleaned = journalPart.replace(/,\s*\d{4}\s*$/, '').replace(/\s+\d{4}\s*$/, '');
-      return cleanTitle(cleaned);
+      // 剥掉卷期/页码/年份：GS 的出处可能是
+      //   "Journal Name, 2015"
+      //   "Journal Name, vol. 12, pp. 34-56, 2015"
+      //   "Journal Name, 2015, 12(3), 34-56"
+      // 只保留最前面的刊名，否则卷期会被当成刊名的一部分，导致查询失败后
+      // 退化成模糊匹配（"Journal of Environmental Management, vol..." → ENVIRONMENT）。
+      const cleaned = journalPart
+        .replace(/,\s*(?:vol\.|no\.|pp?\.)\s[\s\S]*$/i, '')
+        .replace(/,\s*\d{4}\b[\s\S]*$/, '')
+        .replace(/\s+\d{4}\s*$/, '')
+        .trim();
+      return cleanTitle(cleaned || journalPart);
     }
 
     return '';
