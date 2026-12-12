@@ -20,7 +20,6 @@ Tampermonkey 用户脚本 / 浏览器扩展 —— 在学术网站自动识别�
 | -------------------------- | --------------------------------------------------------------------------------------------------------- |
 | 中国知网 CNKI              | `cnki.net`                                                                                                |
 | 万方数据                   | `wanfangdata.com.cn`                                                                                      |
-| 维普                       | `cqvip.com`                                                                                               |
 | Google Scholar             | `scholar.google.com` / `.com.hk` / `.com.tw` / `.co.uk` / `.com.au` / `.ca`，以及 `googleusercontent.com` |
 | 百度学术                   | `xueshu.baidu.com`                                                                                        |
 | Web of Science / Clarivate | `webofscience.com`、`clarivate.cn`、`webofscience.clarivate.cn`、`clarivate.com`                          |
