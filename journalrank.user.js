@@ -429,7 +429,7 @@
     _promise: null,       // 指向进行中的 init Promise，便于并发调用 join 等待
     _lastUrl: '',
     _resourceName: 'journals_flat',                  // matches @resource directive in metadata
-    _cacheKey:    'os_localdb_raw_v2',                // GM_set key for cached raw JSON text
+    _cacheKey:    'os_localdb_raw_v3',                // GM_set key for cached raw JSON text
     _cacheTTL:    7 * 24 * 60 * 60 * 1000,           // 7 days
 
     /** Normalise a title for lookup key (same algorithm as export_flat_json.py). */
@@ -458,6 +458,12 @@
           const clean = r.es.replace(/[^0-9Xx]/g, '').toUpperCase();
           if (clean && !byISSN.has(clean)) byISSN.set(clean, r);
         }
+      }
+      // 第二遍再索引 PubMed/NLM 缩写，避免缩写键抢占其他期刊的正名键
+      for (const r of records) {
+        if (!r.ta) continue;
+        const nta = this._norm(r.ta);
+        if (nta && !byTitle.has(nta)) byTitle.set(nta, r);
       }
       this._byTitle = byTitle;
       this._byISSN = byISSN;
@@ -1196,14 +1202,16 @@
       { css: '.xpl-results-item .result-item h3' },
     ]},
 
-    // --- PubMed (search results + article pages; selectors updated for current DOM) ---
-    { host: 'pubmed.ncbi.nlm.nih.gov', selectors: [
-      { css: 'meta[name="citation_journal_title"]', attr: 'content' },
-      { css: '.full-docsum .docsum-journal' },
-      { css: '.docsum-content .docsum-journal' },
-      { css: '.article-source .journal' },
-      { css: '.citation .journal' },
-      { css: '.affiliation span.journal' },
+    // --- PubMed：搜索结果卡片 + 文章详情页。
+    //     搜索页的期刊名在 .docsum-journal-citation 内，文本形如
+    //     "Nat Med. 2019 Jan;25(1):24-29. doi: ..."，需要截出刊名；
+    //     详情页的期刊名是工具栏按钮，文本同为 NLM 缩写 "Nat Med"。
+    //     同一条结果会同时渲染 full / short 两份 citation（CSS 切换显示），
+    //     因此开启 visibleOnly，只给当前可见的那份加徽章。
+    { host: 'pubmed.ncbi.nlm.nih.gov', visibleOnly: true, suppressPageMeta: true, selectors: [
+      { css: '#full-view-journal-trigger' },
+      { css: '#short-view-journal-trigger' },
+      { css: '.docsum-journal-citation', journalCitation: true },
     ]},
 
     // --- PMC ---
@@ -1515,6 +1523,28 @@
     return !hidden;
   }
 
+  /**
+   * PubMed 引用串里截出刊名：
+   *   "Nat Med. 2019 Jan;25(1):24-29. doi: ..." → "Nat Med"
+   *   "Environ Pollut. 2018."                    → "Environ Pollut"
+   * PubMed 的期刊缩写不带句点，因此取到第一个「. 年份」之前即可。
+   */
+  function extractJournalFromCitation(s) {
+    const str = String(s || '');
+    const m = str.match(/^(.+?)\.\s+(?:19|20)\d{2}\b/);
+    if (m) return m[1];
+    const head = str.split('.')[0];
+    return head || str;
+  }
+
+  /** 元素当前是否真的渲染出来（用于过滤 CSS 隐藏的 full/short 双份内容）。 */
+  function isRendered(elem) {
+    if (!elem) return false;
+    if (elem.getClientRects && elem.getClientRects().length > 0) return true;
+    // 兜底：position:fixed 等情况下 offsetParent 为 null，但通常仍有布局框
+    return !!elem.offsetParent;
+  }
+
   /** Extract journal info from a single element using a selector spec. */
   function extractFromElem(elem, spec) {
     if (!elem) return null;
@@ -1536,6 +1566,9 @@
       // 仅剥离末尾年份，保留期刊/会议名。
       const m = val.match(/^\s*(.+?)\s*[，,]?\s*\d{4}\s*$/);
       val = cleanTitle(m ? m[1] : val);
+    } else if (spec.journalCitation) {
+      // PubMed 搜索结果：引用串里同时含刊名、年卷期与 DOI，只保留刊名
+      val = cleanTitle(extractJournalFromCitation(val));
     } else {
       val = cleanTitle(val);
     }
@@ -1585,6 +1618,8 @@
           // 徽章以 afterend 插在 td.source 内，是 `td.source span` 又能命中的 span，
           // 若不清除这里会把它当"期刊名"，导致滚动 re-scan 时徽章之上叠徽章 → 重复。
           if (elem.closest && elem.closest('.os-rank-badges, .os-tooltip')) continue;
+          // 站点开启 visibleOnly 时跳过 CSS 隐藏的重复节点
+          if (site.visibleOnly && !isRendered(elem)) continue;
           // 节点相等或祖先链已见 → 跳过（避免同格 a/span 重复渲染）
           if (seenElems.has(elem) || isSelfOrAncestorSeen(elem)) continue;
           const title = extractFromElem(elem, spec);
@@ -1621,26 +1656,32 @@
     const metaIssn =
       cleanISSN(meta['citation_issn'] || '') ||
       cleanISSN(meta['prism.issn'] || '') || '';
-    if (metaTitle && !detections.some(d => normName(d.title) === normName(metaTitle))) {
-      // Find a reasonable element to attach to, or use document.title container
-      let attach = document.querySelector('h1:not(.cdk-visually-hidden):not(.sr-only):not(.visually-hidden):not(.mat-visually-hidden):not([aria-hidden="true"])') || document.body;
-      if (!seenElems.has(attach)) {
-        seenElems.add(attach);
-        detections.push({
-          elem: attach, title: metaTitle, issn: metaIssn, eissn: '',
-          source: 'meta:citation_journal_title',
-        });
-      } else if (detections.length === 0) {
-        // Fallback: attach to body even if "seen"
-        detections.push({
-          elem: document.body, title: metaTitle, issn: metaIssn, eissn: '',
-          source: 'meta:citation_journal_title',
-        });
+    if (metaTitle) {
+      const sameAsMeta = detections.some(d => normName(d.title) === normName(metaTitle));
+      // 站点已从更精确的位置（如 PubMed 详情页的期刊按钮）拿到检测时，
+      // 不再在页面标题旁追加一个重复徽章，只把 meta 里的 ISSN 补给已有检测。
+      const suppressed = site && site.suppressPageMeta && detections.length > 0;
+      if (!sameAsMeta && !suppressed) {
+        // Find a reasonable element to attach to, or use document.title container
+        let attach = document.querySelector('h1:not(.cdk-visually-hidden):not(.sr-only):not(.visually-hidden):not(.mat-visually-hidden):not([aria-hidden="true"])') || document.body;
+        if (!seenElems.has(attach)) {
+          seenElems.add(attach);
+          detections.push({
+            elem: attach, title: metaTitle, issn: metaIssn, eissn: '',
+            source: 'meta:citation_journal_title',
+          });
+        } else if (detections.length === 0) {
+          // Fallback: attach to body even if "seen"
+          detections.push({
+            elem: document.body, title: metaTitle, issn: metaIssn, eissn: '',
+            source: 'meta:citation_journal_title',
+          });
+        }
+      } else if (metaIssn && detections.length > 0) {
+        // Augment existing detection with the meta ISSN
+        const target = detections.find(d => !d.issn);
+        if (target) target.issn = metaIssn;
       }
-    } else if (metaIssn && detections.length > 0) {
-      // Augment existing detection with the meta ISSN
-      const target = detections.find(d => !d.issn);
-      if (target) target.issn = metaIssn;
     }
 
     // --- Pass 2b: JSON-LD structured data (schema.org Periodical) ---
